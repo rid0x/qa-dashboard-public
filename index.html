@@ -1,0 +1,1456 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>QA Dashboard</title>
+<link rel="stylesheet" href="css/style.css" />
+<script>(function(){var t=localStorage.getItem('qa_theme');if(t==='light')document.documentElement.setAttribute('data-theme','light');})()</script>
+</head>
+<body>
+
+<div class="app">
+  <!-- TOPBAR -->
+  <div class="topbar">
+    <div class="topbar-logo">
+      <div class="topbar-logo-mark"></div>
+      <div class="topbar-logo-text">QA DASHBOARD</div>
+    </div>
+    <span class="topbar-sep">/</span>
+    <div class="breadcrumb" id="breadcrumb">
+      <span class="active">Projekty</span>
+    </div>
+    <div id="food-reminder" class="food-reminder"></div>
+    <div class="topbar-right">
+      <div id="tw-user-info" class="tw-user-chip" style="display:none">
+        <img id="tw-user-avatar" src="" alt="" class="tw-user-avatar">
+        <span id="tw-user-name"></span>
+        <span class="tw-chip-sep" id="tw-stats-sep" style="display:none"></span>
+        <a id="tw-task-count" class="tw-chip-stat" href="#" target="_blank" rel="noopener" style="display:none" title="Moje zadania w Teamwork"></a>
+        <span class="tw-chip-sep2" id="tw-time-sep" style="display:none"></span>
+        <a id="tw-time-today" class="tw-chip-stat tw-chip-time" href="#" target="_blank" rel="noopener" style="display:none" title="Mój czas dziś"></a>
+      </div>
+      <span class="topbar-badge" id="gh-sync-status" style="cursor:pointer"
+        onclick="syncMappingsFromGitHub().then(function(){var c=document.getElementById('mapping-container');if(c)renderMappingUI(c);})"
+        title="Kliknij aby zsynchronizować mapowania z GitHub">GH</span>
+      <span class="topbar-badge" id="tw-badge">TW</span>
+      <span class="topbar-badge" id="qase-badge">QASE</span>
+      <button class="btn-settings" onclick="showView('settings')" title="Ustawienia">⚙</button>
+    </div>
+  </div>
+
+  <div class="main">
+    <!-- SIDEBAR -->
+    <div class="sidebar" id="sidebar">
+      <div class="sidebar-section">Przegląd</div>
+      <div class="sidebar-item active" id="nav-projects" onclick="showView('projects')">Projekty</div>
+      <div class="sidebar-item" id="nav-all-bugs" onclick="showView('all-bugs')">
+        Wszystkie bugi
+        <span class="sidebar-count" id="total-bugs-count">0</span>
+      </div>
+      <div class="sidebar-item" id="nav-mytasks" onclick="showView('mytasks')">Moje zadania</div>
+      <div class="sidebar-item" id="nav-time" onclick="showView('time')">Czas</div>
+
+      <div class="sidebar-nav-divider"></div>
+      <div class="sidebar-section">Narzędzia AI</div>
+      <div class="sidebar-item" id="nav-estimator" onclick="showView('estimator')">Estymator WH</div>
+      <div class="sidebar-item" id="nav-tcgenerator" onclick="showView('tcgenerator')">TC Generator</div>
+      <div class="sidebar-item" id="nav-bugreport" onclick="showView('bugreport')">Bug Report</div>
+      <div class="sidebar-item" id="nav-notatnik" onclick="showView('notatnik')">Notatnik</div>
+      <div class="sidebar-item" id="nav-korektor" onclick="showView('korektor')">Korektor</div>
+      <div class="sidebar-item" id="nav-linkedin" onclick="showView('linkedin')">LinkedIn</div>
+      <div class="sidebar-item" id="nav-weeklyreport" onclick="showView('weeklyreport')">Raport tygodniowy AI</div>
+
+      <div class="sidebar-nav-divider"></div>
+      <div class="sidebar-section">System</div>
+      <div class="sidebar-item" id="nav-autotests" onclick="showView('autotests')">Testy automatyczne</div>
+      <div class="sidebar-item" id="nav-securitypatches" onclick="showView('securitypatches')">
+        <span class="sidebar-icon"></span> Security Patches
+      </div>
+      <div class="sidebar-item" id="nav-monitoring" onclick="showView('monitoring')">
+        Monitoring
+        <span class="sidebar-count" id="monitoring-violations-count" style="display:none">0</span>
+      </div>
+      <div class="sidebar-item" id="nav-settings" onclick="showView('settings')">Ustawienia</div>
+      <div class="sidebar-nav-divider" style="margin-top:10px"></div>
+      <div class="sidebar-section">Aktywny projekt</div>
+      <div id="sidebar-project-info" style="padding:4px 10px 8px;font-size:10px;color:var(--text-dim)">Brak wybranego projektu</div>
+
+      <!-- GOOGLE CALENDAR WIDGET -->
+      <div class="sidebar-nav-divider"></div>
+      <div class="sidebar-section" style="display:flex;align-items:center;justify-content:space-between;padding-right:10px">
+        <span>Spotkania</span>
+        <span id="gcal-date" style="font-size:9px;color:var(--text-dim);font-weight:400;text-transform:none;letter-spacing:0"></span>
+      </div>
+      <div id="gcal-widget" style="padding:0 10px 10px"></div>
+    </div>
+
+    <!-- CONTENT -->
+    <div class="content">
+
+      <!-- PROJECTS VIEW -->
+      <div class="view active" id="view-projects">
+        <div class="page-header" style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px">
+          <div>
+            <div class="page-title">Projekty Teamwork</div>
+            <div class="page-sub">Wybierz projekt aby przejść do zadań</div>
+          </div>
+          <button class="btn-secondary" onclick="loadProjects()" style="white-space:nowrap;flex-shrink:0">↺ Odśwież</button>
+        </div>
+        <div id="projects-grid" class="cards-grid">
+          <div class="empty"><div class="empty-icon">📡</div><div class="empty-text">Ładowanie projektów...</div></div>
+        </div>
+      </div>
+
+      <!-- TASKS VIEW -->
+      <div class="view" id="view-tasks">
+        <div class="page-header" style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px">
+          <div>
+            <div class="page-title" id="tasks-project-title">Zadania</div>
+            <div class="page-sub" id="tasks-project-sub">Wybierz zadanie aby rozpocząć sesję testową</div>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;flex-shrink:0;margin-top:4px">
+            <div class="tasks-view-toggle">
+              <button class="tasks-view-btn" id="tvbtn-list" data-mode="list" onclick="toggleTasksView('list')">Lista</button>
+              <button class="tasks-view-btn" id="tvbtn-kanban" data-mode="kanban" onclick="toggleTasksView('kanban')">Kanban</button>
+            </div>
+            <button class="btn-secondary" id="btn-tasks-sync-qase" style="font-size:11px" onclick="syncTasksBugsFromQase()">↺ Sync z Qase</button>
+          </div>
+        </div>
+        <div id="tasklists-container"></div>
+      </div>
+
+      <!-- MY TASKS VIEW -->
+      <div class="view" id="view-mytasks">
+        <div class="page-header" style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px">
+          <div>
+            <div class="page-title">Moje zadania</div>
+            <div class="page-sub">Aktywne zadania przypisane do Ciebie w Teamwork</div>
+          </div>
+          <button class="btn-secondary" style="font-size:11px;flex-shrink:0;margin-top:4px" onclick="loadMyTasks()">↺ Odśwież</button>
+        </div>
+        <div id="mytasks-container"></div>
+      </div>
+
+      <!-- TESTING SESSION VIEW -->
+      <div class="view" id="view-session">
+        <div class="session-layout">
+          <div>
+            <div class="session-task-card" id="session-task-card"></div>
+
+            <!-- ENV LINKS PANEL -->
+            <div id="ctx-env-panel" style="display:none;margin-bottom:8px"></div>
+
+            <!-- TASK CONTEXT: DESCRIPTION -->
+            <details class="ctx-panel" id="ctx-desc-panel" style="margin-bottom:8px">
+              <summary class="ctx-summary">
+                Opis zadania
+              </summary>
+              <div id="ctx-desc-body" class="ctx-body"></div>
+            </details>
+
+            <!-- TASK CONTEXT: COMMENTS -->
+            <details class="ctx-panel" id="ctx-comments-panel" style="margin-bottom:8px">
+              <summary class="ctx-summary">
+                Komentarze
+                <span id="ctx-comments-count" class="ctx-count"></span>
+              </summary>
+              <div id="session-comment-box" style="border-bottom:1px solid var(--border)"></div>
+              <div id="ctx-comments-body" class="ctx-body"></div>
+            </details>
+
+            <!-- TASK NOTES -->
+            <details class="ctx-panel" id="ctx-notes-panel" style="margin-bottom:16px">
+              <summary class="ctx-summary">Notatki</summary>
+              <div class="ctx-body">
+                <textarea id="ctx-notes-textarea" style="width:100%;min-height:100px;background:var(--surface2);border:1px solid var(--border2);border-radius:5px;padding:8px 10px;color:var(--text);font-family:var(--font);font-size:11px;resize:vertical;outline:none;line-height:1.6" placeholder="Własne notatki do tego zadania — zapisywane automatycznie..."></textarea>
+              </div>
+            </details>
+
+            <!-- BUG TABS -->
+            <div class="bug-section-header">
+              <div style="display:flex;align-items:center;gap:6px">
+                <div class="bug-tabs">
+                  <button class="bug-tab-btn active" data-tab="tw" onclick="switchBugTab('tw')">
+                    <span class="bug-tab-dot tw-dot"></span> Teamwork
+                  </button>
+                  <button class="bug-tab-btn" data-tab="qase" onclick="switchBugTab('qase')">
+                    <span class="bug-tab-dot qase-dot"></span> Qase
+                  </button>
+                </div>
+                <button id="tw-reload-btn" onclick="reloadTwSubtasks(true)" title="Odśwież podzadania" style="background:none;border:none;color:var(--text-dim);cursor:pointer;font-size:12px;padding:2px 4px;transition:color .15s" onmouseover="this.style.color='var(--orange)'" onmouseout="this.style.color='var(--text-dim)'">↺</button>
+                <button id="qase-reload-btn" onclick="reloadQaseBugs()" title="Odśwież bugi z Qase" style="background:none;border:none;color:var(--text-dim);cursor:pointer;font-size:12px;padding:2px 4px;transition:color .15s;display:none" onmouseover="this.style.color='var(--violet)'" onmouseout="this.style.color='var(--text-dim)'">↺</button>
+              </div>
+              <div class="bug-tab-counts">
+                <span id="tw-subtasks-count" class="bug-tab-count-text"></span>
+                <span id="session-bugs-count" class="bug-tab-count-text" style="display:none"></span>
+              </div>
+            </div>
+
+            <!-- TEAMWORK PANE -->
+            <div id="bug-pane-tw">
+              <div id="tw-tag-filters" class="tw-filter-pills" style="display:none"></div>
+              <div id="tw-subtasks-list"></div>
+            </div>
+
+            <!-- QASE PANE -->
+            <div id="bug-pane-qase" style="display:none">
+              <div id="session-bugs-list"></div>
+            </div>
+            <div id="session-tc-section" style="display:none;margin-top:20px">
+              <div class="section-title">Przypadki testowe <span id="session-tc-count" style="color:var(--violet)">0</span></div>
+              <div id="session-tc-list"></div>
+              <!-- TC Screenshots -->
+              <div style="margin-top:8px">
+                <div id="tc-ss-list" class="ss-strip"></div>
+                <label style="display:block;margin-top:4px;cursor:pointer;font-size:11px;color:var(--text-muted);padding:6px 8px;border:1px dashed var(--border2);border-radius:6px;text-align:center">
+                  <span id="tc-ss-label">Załączniki (kliknij lub wklej)</span>
+                  <input type="file" id="tc-ss-file" accept="image/*" multiple style="display:none" onchange="tcSsFileChange(event)">
+                </label>
+              </div>
+              <div style="display:flex;gap:6px;margin-top:10px">
+                <button id="btn-submit-run" class="btn-secondary" style="flex:1;font-size:11px" onclick="submitTestRun()">Wyślij do Qase</button>
+                <button id="btn-update-run" class="btn-secondary" style="flex:1;font-size:11px;display:none" onclick="updateLastTestRun()">Aktualizuj run</button>
+                <button id="btn-send-tc-tw" class="btn-secondary" style="flex:1;font-size:11px" onclick="previewTCResultsForTW()">Wyślij do TW</button>
+              </div>
+            </div>
+            <div id="session-run-result" style="display:none;margin-top:20px"></div>
+          </div>
+          <div style="position:sticky;top:0;display:flex;flex-direction:column;gap:12px">
+            <div class="side-panel" style="position:static">
+              <div class="side-panel-title">
+                <span>Akcje</span>
+              </div>
+              <button class="btn-primary" style="width:100%;margin-bottom:10px;padding:10px 14px;font-size:12px;font-weight:700;letter-spacing:.05em" onclick="openBugModal()">Zgłoś błąd</button>
+              <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:10px">
+                <button class="btn-secondary" style="width:100%" onclick="openTestCaseModal()">Generuj TC</button>
+                <button class="btn-secondary" style="width:100%" onclick="openSummaryModal()">Podsumuj sesję</button>
+                <button class="btn-secondary" style="width:100%" onclick="spLoadRegressionTCs()">Testy regresji</button>
+              </div>
+              <button class="btn-secondary" style="width:100%;opacity:.55;font-size:10px" onclick="backFromSession()">← Wróć do zadań</button>
+            </div>
+
+            <!-- PRZENIEŚ ZADANIE (sidebar) -->
+            <div class="timer-panel" id="ctx-move-panel" style="display:none;margin-top:0">
+              <div class="timer-label">Przenieś zadanie</div>
+              <div style="display:flex;gap:8px;align-items:center">
+                <select id="ctx-move-sel" class="mon-move-select" style="flex:1"><option value="">Ładowanie...</option></select>
+                <button onclick="sessionMoveTask()" id="ctx-move-btn" class="btn-primary" style="font-size:11px;padding:5px 14px">▶</button>
+              </div>
+              <div id="ctx-move-error" style="display:none;color:var(--red);font-size:11px;margin-top:6px"></div>
+              <!-- Assignee -->
+              <div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--border)">
+                <div class="timer-label" style="margin-bottom:6px">Przypisane</div>
+                <div style="display:flex;gap:8px;align-items:center">
+                  <select id="ctx-assignee-sel" class="mon-move-select" style="flex:1"><option value="">Ładowanie...</option></select>
+                  <button onclick="sessionChangeAssignee()" id="ctx-assignee-btn" class="btn-primary" style="font-size:11px;padding:5px 14px">▶</button>
+                </div>
+                <div id="ctx-assignee-error" style="display:none;color:var(--red);font-size:11px;margin-top:6px"></div>
+              </div>
+            </div>
+
+            <!-- TIMER PANEL -->
+            <div class="timer-panel" style="margin-top:0">
+              <div class="timer-label">Timer</div>
+              <div id="timer-display" class="timer-display">00:00:00</div>
+              <div class="timer-btns">
+                <button id="timer-start-btn" class="btn-primary" style="flex:1;font-size:11px" onclick="timerStart()">▶ Start</button>
+                <button id="timer-stop-btn" class="btn-danger" style="flex:1;font-size:11px;display:none" onclick="timerStop()">⏹ Stop</button>
+                <button class="btn-secondary" style="font-size:11px" onclick="timerReset()" title="Reset">↺</button>
+              </div>
+            </div>
+
+            <!-- MANUAL TIME LOG PANEL -->
+            <div class="timer-panel" style="margin-top:0">
+              <div class="timer-label">Ręczne logowanie</div>
+              <div id="manual-tl-last" style="display:none;font-size:11px;color:var(--text-dim);margin-bottom:10px;padding:5px 8px;background:var(--surface2);border-radius:4px;border-left:2px solid var(--orange)">
+                Ostatni log: <span id="manual-tl-last-val" style="color:var(--orange);font-weight:600"></span>
+              </div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px">
+                <div>
+                  <div style="font-size:11px;color:var(--text-dim);margin-bottom:4px">Od</div>
+                  <input type="time" id="manual-tl-start" style="width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:4px;color:var(--text);padding:5px 7px;font-size:11px;font-family:var(--font);box-sizing:border-box">
+                </div>
+                <div>
+                  <div style="font-size:11px;color:var(--text-dim);margin-bottom:4px">Do</div>
+                  <input type="time" id="manual-tl-end" style="width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:4px;color:var(--text);padding:5px 7px;font-size:11px;font-family:var(--font);box-sizing:border-box">
+                </div>
+              </div>
+              <div style="display:flex;align-items:center;gap:6px;margin-bottom:6px">
+                <input type="checkbox" id="manual-tl-billable" checked style="accent-color:var(--orange)">
+                <label for="manual-tl-billable" style="font-size:11px;color:var(--text-muted);cursor:pointer">Rozliczany</label>
+                <span id="manual-tl-calc" style="margin-left:auto;font-size:12px;font-weight:700"></span>
+              </div>
+              <textarea id="manual-tl-desc" rows="2" placeholder="Opis (opcjonalnie)..." style="width:100%;font-size:11px;margin-bottom:6px;box-sizing:border-box;background:var(--surface2);border:1px solid var(--border);border-radius:4px;color:var(--text);padding:6px;font-family:var(--font);resize:vertical"></textarea>
+              <button id="manual-tl-btn" class="btn-primary" style="width:100%;font-size:11px" onclick="manualTimelog()">Zaloguj czas</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ESTIMATOR VIEW -->
+      <div class="view" id="view-estimator">
+        <div class="page-header">
+          <div class="page-title">Estymator WH</div>
+          <div class="page-sub">Oblicz estymację w godzinach roboczych (min/avg/max)</div>
+        </div>
+        <div class="est-layout">
+          <div class="settings-card">
+            <div class="settings-card-title">Parametry</div>
+            <div class="field">
+              <div class="field-label">BE (min/avg/max) — opcjonalne</div>
+              <input type="text" id="est-be" placeholder="np. 1/2/3">
+            </div>
+            <div class="field">
+              <div class="field-label">QA (min/avg/max) — opcjonalne</div>
+              <input type="text" id="est-qa" placeholder="np. 0.5/0.75/1">
+            </div>
+            <div class="field">
+              <div class="field-label">FE (min/avg/max) — opcjonalne</div>
+              <input type="text" id="est-fe" placeholder="np. 1/2/3">
+            </div>
+            <div class="field">
+              <div class="field-label">Analiza (jedna wartość) *</div>
+              <input type="text" id="est-analiza" placeholder="np. 2">
+            </div>
+            <div class="field">
+              <div class="field-label">DevOps (min/avg/max) — opcjonalne</div>
+              <input type="text" id="est-devops" placeholder="np. 0.5/0.5/1">
+            </div>
+            <div id="est-error" style="display:none;color:var(--red);font-size:11px;margin-bottom:8px;padding:6px 8px;background:var(--red-dim);border-radius:4px;border:1px solid rgba(239,68,68,.2)"></div>
+            <button class="btn-primary" style="width:100%;margin-top:4px" onclick="oblicz()">▶ Oblicz Estymację</button>
+          </div>
+          <div id="est-output" style="display:none;flex-direction:column;gap:14px"></div>
+        </div>
+      </div>
+
+      <!-- TC GENERATOR VIEW -->
+      <div class="view" id="view-tcgenerator">
+        <div class="page-header" style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px">
+          <div>
+            <div class="page-title">Generator Przypadków Testowych</div>
+            <div class="page-sub">Wklej treść zadania z Teamwork — Claude wygeneruje przypadki testowe</div>
+          </div>
+          <div class="pills" style="flex-shrink:0">
+            <div class="pill active" id="tcg-btn-pl" onclick="setTCLang('pl')">PL</div>
+            <div class="pill" id="tcg-btn-en" onclick="setTCLang('en')">EN</div>
+          </div>
+        </div>
+        <div class="settings-card" style="margin-bottom:16px">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+            <div class="settings-card-title" style="margin:0">Treść zadania</div>
+            <div style="position:relative">
+              <button class="btn-secondary" id="tcg-load-btn" style="font-size:11px" onclick="tcgToggleTaskPicker()">Załaduj z TW</button>
+              <div id="tcg-task-picker" style="display:none;position:absolute;right:0;top:calc(100% + 6px);background:var(--surface);border:1px solid var(--border2);border-radius:8px;padding:12px;width:320px;z-index:200;box-shadow:0 8px 24px rgba(0,0,0,.3)">
+                <div style="font-size:11px;color:var(--text-dim);margin-bottom:8px">Projekt</div>
+                <select id="tcg-picker-project" style="width:100%;background:var(--surface2);border:1px solid var(--border2);border-radius:5px;padding:6px 8px;font-size:11px;color:var(--text);font-family:var(--font);margin-bottom:10px;outline:none" onchange="tcgPickerLoadTasks()">
+                  <option value="">— wybierz projekt —</option>
+                </select>
+                <div style="font-size:11px;color:var(--text-dim);margin-bottom:8px">Zadanie</div>
+                <select id="tcg-picker-task" style="width:100%;background:var(--surface2);border:1px solid var(--border2);border-radius:5px;padding:6px 8px;font-size:11px;color:var(--text);font-family:var(--font);margin-bottom:10px;outline:none" disabled>
+                  <option value="">— najpierw wybierz projekt —</option>
+                </select>
+                <div id="tcg-picker-error" style="display:none;font-size:10px;color:var(--red);margin-bottom:8px"></div>
+                <button class="btn-primary" style="width:100%;font-size:11px" onclick="tcgPickerLoad()">⬇ Załaduj zadanie</button>
+              </div>
+            </div>
+          </div>
+          <textarea id="tcg-task-input" style="width:100%;height:160px;background:var(--surface);border:1px solid var(--border2);border-radius:6px;padding:12px;color:var(--text);font-family:var(--font);font-size:12px;resize:vertical;outline:none;line-height:1.6;margin-bottom:10px" placeholder="Wklej całą treść zadania z Teamwork — opis, cel biznesowy, zakres prac, wszystko razem. Sam wyciągnę co potrzebne."></textarea>
+          <div id="tcg-error" style="display:none;font-size:11px;color:var(--red);margin-bottom:8px;padding:8px 10px;background:rgba(239,68,68,.08);border-radius:4px;border:1px solid rgba(239,68,68,.2)"></div>
+          <div id="tcg-loading" style="display:none">
+            <div class="ldots"><div class="ldot"></div><div class="ldot"></div><div class="ldot"></div></div>
+          </div>
+          <button class="btn-primary" id="tcg-generate-btn" style="width:100%" onclick="tcgGenerate()">▶ Generuj przypadki testowe</button>
+        </div>
+        <div id="tcg-results" style="display:none">
+          <div class="tcg-stats-bar" id="tcg-stats-bar" style="margin-bottom:16px"></div>
+          <div id="tcg-categories" style="margin-bottom:20px"></div>
+          <div class="settings-card">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+              <div class="settings-card-title" style="margin:0">Kopiuj wyniki</div>
+              <div style="display:flex;gap:8px">
+                <button class="btn-secondary" style="font-size:11px" onclick="tcgCopyAll()">⧉ Kopiuj wszystkie</button>
+                <button class="btn-secondary" style="font-size:11px" onclick="tcgCopyTW()">⧉ Kopiuj do Teamwork</button>
+                <button class="btn-secondary" style="font-size:11px" onclick="tcgCopyScope()">⧉ Kopiuj zakres prac</button>
+              </div>
+            </div>
+            <pre id="tcg-tw-content" style="font-family:var(--font);font-size:10px;color:var(--text-dim);white-space:pre;overflow-x:auto;line-height:1.7;background:var(--surface2);padding:12px;border-radius:5px;border:1px solid var(--border)"></pre>
+          </div>
+        </div>
+      </div>
+
+      <!-- BUG REPORT GENERATOR VIEW -->
+      <div class="view" id="view-bugreport">
+        <div class="page-header">
+          <div class="page-title">Bug Report Generator</div>
+          <div class="page-sub">Opisz błąd — Claude wygeneruje gotowy raport QA</div>
+        </div>
+        <div class="br-layout">
+          <!-- FORM -->
+          <div class="settings-card">
+            <div class="settings-card-title">Formularz</div>
+            <div class="field">
+              <div class="field-label">Środowisko</div>
+              <div class="pills">
+                <div class="pill active" data-val="DEV"     onclick="brTogglePill(this,'env')">DEV</div>
+                <div class="pill"        data-val="STAGE"   onclick="brTogglePill(this,'env')">STAGE</div>
+                <div class="pill"        data-val="PREPROD" onclick="brTogglePill(this,'env')">PREPROD</div>
+                <div class="pill"        data-val="PROD"    onclick="brTogglePill(this,'env')">PROD</div>
+              </div>
+            </div>
+            <div class="field">
+              <div class="field-label">Język raportu</div>
+              <div class="pills">
+                <div class="pill active" data-val="PL" onclick="brTogglePill(this,'lang')">PL</div>
+                <div class="pill"        data-val="EN" onclick="brTogglePill(this,'lang')">EN</div>
+              </div>
+            </div>
+            <div class="field">
+              <div class="field-label">Przeglądarki — Desktop</div>
+              <div class="pills">
+                <div class="pill active" data-val="Chrome 145"  onclick="brTogglePill(this,'desktop')">Chrome 145</div>
+                <div class="pill"        data-val="Firefox 146" onclick="brTogglePill(this,'desktop')">Firefox 146</div>
+                <div class="pill"        data-val="Safari 26.1" onclick="brTogglePill(this,'desktop')">Safari 26.1</div>
+              </div>
+            </div>
+            <div class="field">
+              <div class="field-label">Przeglądarki — Mobile</div>
+              <div class="pills">
+                <div class="pill active" data-val="Chrome 145"  onclick="brTogglePill(this,'mobile')">Chrome 145</div>
+                <div class="pill"        data-val="Safari 26.1" onclick="brTogglePill(this,'mobile')">Safari 26.1</div>
+                <div class="pill"        data-val="Firefox 146" onclick="brTogglePill(this,'mobile')">Firefox 146</div>
+              </div>
+            </div>
+            <div class="field">
+              <div class="field-label">Opis błędu<span style="color:var(--red)">*</span></div>
+              <textarea id="br-description" rows="8" placeholder="Opisz błąd — co się dzieje, gdzie, kiedy. Im więcej szczegółów, tym lepszy raport."></textarea>
+            </div>
+            <div class="field">
+              <div class="field-label">Screenshot (opcjonalnie)</div>
+              <div class="br-dropzone" id="br-dropzone"
+                onclick="brDropzoneClick()"
+                ondragover="brDragOver(event)"
+                ondragleave="brDragLeave()"
+                ondrop="brDrop(event)">
+                <input type="file" id="br-file-input" accept="image/*" style="display:none" onchange="brFileChange(this)" />
+                <button id="br-file-clear" style="display:none;position:absolute;top:6px;right:6px;background:rgba(239,68,68,.15);border:1px solid var(--red);border-radius:4px;color:var(--red);font-size:10px;padding:2px 7px;cursor:pointer;font-family:var(--font)" onclick="event.stopPropagation();brClearFile()">✕</button>
+                <div style="font-size:20px;opacity:.35;margin-bottom:4px">📎</div>
+                <div class="br-dropzone-text" id="br-dropzone-text">Przeciągnij screenshot lub kliknij</div>
+                <div style="font-size:10px;color:var(--text-dim);margin-top:2px">PNG, JPG, WebP</div>
+              </div>
+            </div>
+            <div class="field">
+              <div class="field-label">Logi / Konsola (opcjonalnie)</div>
+              <textarea id="br-logs" rows="3" placeholder="Wklej błędy z konsoli, stack trace..."></textarea>
+            </div>
+            <div id="br-error" style="display:none;font-size:11px;color:var(--red);margin-bottom:8px;padding:8px 10px;background:rgba(239,68,68,.08);border-radius:4px;border:1px solid rgba(239,68,68,.2)"></div>
+            <button class="btn-primary" id="br-generate-btn" style="width:100%" onclick="brGenerate()">▶ GENERUJ RAPORT</button>
+          </div>
+          <!-- OUTPUT -->
+          <div>
+            <div class="br-report-placeholder" id="br-output-placeholder">
+              <div style="font-size:30px;opacity:.2;margin-bottom:10px">📋</div>
+              <div style="font-size:12px;color:var(--text-dim)">Raport pojawi się tutaj</div>
+              <div style="font-size:11px;color:var(--text-dim);margin-top:4px;opacity:.6">Wypełnij formularz i kliknij Generuj</div>
+            </div>
+            <div id="br-loader" style="display:none">
+              <div class="ldots"><div class="ldot"></div><div class="ldot"></div><div class="ldot"></div></div>
+            </div>
+            <div id="br-title-wrap" style="display:none;margin-bottom:12px">
+              <div class="field-label" style="margin-bottom:6px">Sugestia tytułu taska</div>
+              <div style="display:flex;gap:6px">
+                <input type="text" id="br-title-input" placeholder="Obszar - Krótki opis błędu" style="flex:1;font-size:11px" />
+                <button class="btn-ai-suggest" id="br-suggest-btn" onclick="brSuggestTitle()" style="padding:6px 10px;font-size:11px" title="Wygeneruj sugestię tytułu przez AI">✨</button>
+              </div>
+            </div>
+            <div class="br-report-card" id="br-report-card" style="display:none">
+              <div class="br-report-topbar">
+                <div style="display:flex;align-items:center;gap:8px">
+                  <div style="width:7px;height:7px;border-radius:50%;background:var(--green)"></div>
+                  <span style="font-size:10px;color:var(--text-dim);letter-spacing:.08em">RAPORT WYGENEROWANY</span>
+                </div>
+                <button class="btn-secondary" style="font-size:11px;padding:5px 12px" onclick="brCopyReport()">⧉ Kopiuj raport</button>
+              </div>
+              <div class="br-report-body" id="br-report-body"></div>
+            </div>
+            <button id="br-btn-reset" class="btn-secondary" style="display:none;width:100%;margin-top:10px;font-size:11px" onclick="brReset()">↺ Nowy raport</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ALL BUGS VIEW -->
+      <div class="view" id="view-all-bugs">
+        <div class="page-header" style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px">
+          <div>
+            <div class="page-title">Wszystkie bugi</div>
+            <div class="page-sub" id="all-bugs-sub">Wszystkie zgłoszone błędy z wszystkich projektów</div>
+          </div>
+          <div style="display:flex;gap:8px;flex-shrink:0;flex-wrap:wrap;justify-content:flex-end">
+            <button class="btn-secondary" onclick="syncAllBugsFromQase()" id="btn-sync-qase" style="font-size:11px">↺ Sync z Qase</button>
+            <button class="btn-secondary" onclick="renderAllBugs()" style="font-size:11px">↺ Odśwież</button>
+            <button class="btn-secondary" id="btn-bugs-select" onclick="toggleBugsSelectMode()" style="font-size:11px">Zaznacz</button>
+          </div>
+        </div>
+        <!-- TABS -->
+        <div class="bugs-tabs">
+          <button class="bugs-tab active" id="bugs-tab-qase" onclick="setBugsTab('qase')">Qase</button>
+          <button class="bugs-tab" id="bugs-tab-tw" onclick="setBugsTab('tw')">Teamwork</button>
+        </div>
+        <!-- BULK ACTION BAR -->
+        <div id="bugs-bulk-bar" style="display:none;align-items:center;gap:8px;margin-bottom:12px;padding:10px 14px;background:var(--orange-dim);border:1px solid rgba(249,115,22,.3);border-radius:6px">
+          <span style="font-size:11px;color:var(--orange)">Tryb zaznaczania</span>
+          <button class="btn-secondary" onclick="selectAllBugs()" style="font-size:11px">Zaznacz wszystkie</button>
+          <button class="btn-danger" id="bulk-close-btn" onclick="bulkCloseBugs()" style="font-size:11px;margin-left:auto">Zamknij zaznaczone (0)</button>
+        </div>
+        <div class="bugs-filter-bar">
+          <input id="bugs-search" type="search" placeholder="Szukaj po tytule..." oninput="applyBugsFilter()">
+          <select id="bugs-filter-status" onchange="applyBugsFilter()">
+            <option value="">Wszystkie statusy</option>
+            <option value="open">Otwarte</option>
+            <option value="in_progress">W toku</option>
+            <option value="resolved">Zamknięte</option>
+            <option value="invalid">Nieprawidłowe</option>
+          </select>
+          <select id="bugs-filter-severity" onchange="applyBugsFilter()">
+            <option value="">Wszystkie severity</option>
+            <option value="1">Blocker</option>
+            <option value="2">Critical</option>
+            <option value="3">Major</option>
+            <option value="4">Minor</option>
+            <option value="5">Trivial</option>
+          </select>
+        </div>
+        <div id="all-bugs-list"></div>
+      </div>
+
+      <!-- NOTATNIK VIEW -->
+      <div class="view" id="view-notatnik">
+        <div class="page-header">
+          <div class="page-title">Notatnik</div>
+          <div class="page-sub">Edytuj szablon, zaznacz i wklej do Teamwork — formatowanie (bold, lista) zostanie zachowane</div>
+        </div>
+        <div class="notatnik-wrap">
+          <div class="notatnik-toolbar">
+            <button class="notatnik-btn-bold" onclick="notatnikBold()" title="Pogrub zaznaczenie (Ctrl+B)"><b>B</b></button>
+            <div class="notatnik-sep"></div>
+            <button class="notatnik-btn" onclick="notatnikCopyAll()">Kopiuj wszystko</button>
+            <button class="notatnik-btn" onclick="notatnikReset()">Reset szablonu</button>
+          </div>
+          <div id="notatnik-editor" class="notatnik-editor" contenteditable="true" spellcheck="false"></div>
+        </div>
+      </div>
+
+      <!-- KOREKTOR VIEW -->
+      <div class="view" id="view-korektor">
+        <div class="page-header">
+          <div class="page-title">Korektor</div>
+          <div class="page-sub">Wklej tekst — Claude przepisze go w stylu profesjonalnego testera QA</div>
+        </div>
+        <div class="korektor-wrap">
+          <div class="korektor-input-section">
+            <div class="korektor-label">Twój tekst</div>
+            <textarea id="korektor-input" class="korektor-textarea" placeholder="Wklej tekst do poprawienia...&#10;&#10;Np. komentarz z Teamwork, opis buga, notatkę ze spotkania — cokolwiek chcesz przepisać w stylu IT/QA." spellcheck="false"></textarea>
+            <div class="korektor-actions">
+              <button id="korektor-btn" class="btn-primary" onclick="korektorGenerate()">Popraw tekst</button>
+              <button class="btn-secondary" onclick="korektorClear()">Wyczyść</button>
+            </div>
+            <div id="korektor-error" class="korektor-error" style="display:none"></div>
+            <div id="korektor-loading" class="korektor-loading" style="display:none">
+              <div class="korektor-spinner"></div>
+              <span>Claude analizuje tekst...</span>
+            </div>
+          </div>
+          <div id="korektor-result-wrap" class="korektor-result-wrap" style="display:none">
+            <div class="korektor-result-header">
+              <div class="korektor-label">Poprawiony tekst</div>
+              <button id="korektor-copy-btn" class="notatnik-btn" onclick="korektorCopy()">⧉ Kopiuj</button>
+            </div>
+            <div id="korektor-output" class="korektor-output"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- LINKEDIN VIEW -->
+      <div class="view" id="view-linkedin">
+        <div class="page-header">
+          <div class="page-title">LinkedIn</div>
+          <div class="page-sub">Generuj pomysły i posty dopasowane do Twojego stylu</div>
+        </div>
+        <div class="li-wrap">
+
+          <!-- IDEAS SECTION -->
+          <div class="li-section">
+            <div class="li-section-label">Temat (opcjonalnie)</div>
+            <div class="li-topic-row">
+              <input id="li-topic-input" class="li-topic-input" type="text" placeholder="np. jak testuję checkout w Magento, albo zostaw puste dla losowych pomysłów..." />
+              <button id="li-ideas-btn" class="btn-primary" onclick="liGenIdeas()">Wygeneruj pomysły</button>
+            </div>
+            <div id="li-error" class="korektor-error" style="display:none"></div>
+
+            <div id="li-ideas-wrap" style="display:none">
+              <div class="li-section-label" style="margin-top:20px">Wybierz pomysł</div>
+              <div id="li-ideas-list" class="li-ideas-list"></div>
+            </div>
+          </div>
+
+          <!-- POST SECTION -->
+          <div id="li-post-section" class="li-section" style="display:none">
+            <div class="li-section-label">Wybrany temat</div>
+            <div id="li-selected-idea" class="li-selected-idea"></div>
+            <div class="li-post-actions">
+              <button id="li-post-btn" class="btn-primary" onclick="liGenPost()">Napisz post</button>
+            </div>
+
+            <div id="li-post-output-wrap" style="display:none">
+              <div class="li-post-output-header">
+                <div class="li-section-label">Post</div>
+                <div style="display:flex;gap:6px">
+                  <button id="li-copy-btn" class="notatnik-btn" onclick="liCopyPost()">⧉ Kopiuj</button>
+                  <button class="notatnik-btn" onclick="liRegenPost()">↺ Regeneruj</button>
+                </div>
+              </div>
+              <div id="li-post-output" class="li-post-output"></div>
+            </div>
+          </div>
+
+
+        </div>
+      </div>
+
+      <!-- CZAS VIEW -->
+      <div class="view" id="view-time">
+        <div class="page-header" style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap">
+          <div>
+            <div class="page-title">Czas</div>
+            <div class="page-sub">Zalogowany czas w Teamwork</div>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;flex-shrink:0;flex-wrap:wrap">
+            <div class="time-range-pills">
+              <button class="time-range-btn active" data-range="today" onclick="setTimeRange('today')">Dziś</button>
+              <button class="time-range-btn" data-range="week" onclick="setTimeRange('week')">Ten tydzień</button>
+              <button class="time-range-btn" data-range="lastweek" onclick="setTimeRange('lastweek')">Poprzedni tydzień</button>
+              <button class="time-range-btn" data-range="month" onclick="setTimeRange('month')">Ten miesiąc</button>
+            </div>
+            <button class="btn-secondary" style="font-size:11px" onclick="loadTimeEntries()">↺ Odśwież</button>
+            <button class="btn-primary" style="font-size:11px" onclick="openTimeLogModal()">+ Zaloguj czas</button>
+          </div>
+        </div>
+
+        <!-- SUMMARY BAR -->
+        <div id="time-summary" class="time-summary-bar" style="display:none">
+          <div class="time-sum-item">
+            <div class="time-sum-label">Łącznie</div>
+            <div class="time-sum-val" id="time-sum-total">0h</div>
+          </div>
+          <div class="time-sum-sep"></div>
+          <div class="time-sum-item">
+            <div class="time-sum-label">Rozliczany</div>
+            <div class="time-sum-val time-sum-bill" id="time-sum-bill">0h</div>
+          </div>
+          <div class="time-sum-sep"></div>
+          <div class="time-sum-item">
+            <div class="time-sum-label">Nierozliczany</div>
+            <div class="time-sum-val time-sum-unbill" id="time-sum-unbill">0h</div>
+          </div>
+          <div class="time-sum-sep"></div>
+          <div class="time-sum-item">
+            <div class="time-sum-label">Wpisów</div>
+            <div class="time-sum-val" id="time-sum-count" style="color:var(--text-muted)">0</div>
+          </div>
+        </div>
+
+        <!-- TABLE -->
+        <div class="time-table-wrap">
+          <table class="time-table">
+            <thead>
+              <tr>
+                <th class="time-col-project">Projekt</th>
+                <th class="time-col-task">Zadanie</th>
+                <th class="time-col-desc">Opis</th>
+                <th class="time-col-start">Początek</th>
+                <th class="time-col-end">Koniec</th>
+                <th class="time-col-dur">Czas</th>
+                <th class="time-col-bill">Rozl.</th>
+                <th class="time-col-actions"></th>
+              </tr>
+            </thead>
+            <tbody id="time-entries-body">
+              <tr><td colspan="7" style="text-align:center;padding:40px;color:var(--text-dim)">Kliknij ↺ Odśwież aby załadować wpisy</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- WEEKLY REPORT VIEW -->
+      <div class="view" id="view-weeklyreport">
+        <div class="page-header" style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px">
+          <div>
+            <div class="page-title">Raport tygodniowy</div>
+            <div class="page-sub">AI generuje podsumowanie tygodnia QA na podstawie Twoich bugów i sesji testowych</div>
+          </div>
+          <button class="btn-primary" id="wr-generate-btn" onclick="generateWeeklyReport()" style="flex-shrink:0">▶ Generuj raport</button>
+        </div>
+        <div id="wr-loading" class="ldots" style="display:none"><div class="ldot"></div><div class="ldot"></div><div class="ldot"></div></div>
+        <div id="wr-error" style="display:none;font-size:11px;color:var(--red);padding:10px 12px;background:var(--red-dim);border:1px solid rgba(239,68,68,.2);border-radius:6px;margin-bottom:12px"></div>
+        <div id="wr-result" style="display:none">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+            <div style="font-size:10px;color:var(--text-dim);letter-spacing:.1em;text-transform:uppercase">Raport — bieżący tydzień</div>
+            <button id="wr-copy-btn" class="btn-secondary" onclick="copyWeeklyReport()" style="font-size:11px">⧉ Kopiuj</button>
+          </div>
+          <div class="report-output" id="wr-output"></div>
+        </div>
+      </div>
+
+      <!-- AUTO TESTS VIEW -->
+      <div class="view" id="view-autotests">
+        <div class="page-header">
+          <div class="page-title">Testy automatyczne</div>
+          <div class="page-sub">Playwright — uruchamianie testów per projekt i obszar</div>
+        </div>
+        <div id="autotests-body"></div>
+      </div>
+
+      <!-- SECURITY PATCHES VIEW -->
+      <div class="view" id="view-securitypatches">
+        <div class="page-header" style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px">
+          <div>
+            <div class="page-title">Security Patches</div>
+            <div class="page-sub">Śledzenie statusu aktualizacji bezpieczeństwa per projekt i patch cycle</div>
+            <div style="display:flex;gap:12px;margin-top:6px;font-size:10px">
+              <a href="https://helpx.adobe.com/security/products/magento.html" target="_blank" rel="noopener" style="color:var(--text-dim);text-decoration:none;border-bottom:1px dashed var(--border2);transition:color .12s" onmouseover="this.style.color='var(--orange)'" onmouseout="this.style.color='var(--text-dim)'">📋 Security Bulletins</a>
+              <a href="https://experienceleague.adobe.com/en/docs/commerce-operations/release/planning/schedule" target="_blank" rel="noopener" style="color:var(--text-dim);text-decoration:none;border-bottom:1px dashed var(--border2);transition:color .12s" onmouseover="this.style.color='var(--orange)'" onmouseout="this.style.color='var(--text-dim)'">📅 Release Calendar</a>
+              <button onclick="document.getElementById('sp-calendar-img').style.display=document.getElementById('sp-calendar-img').style.display==='none'?'block':'none'" style="background:none;border:none;cursor:pointer;color:var(--text-dim);font-size:10px;font-family:inherit;padding:0;border-bottom:1px dashed var(--border2);transition:color .12s" onmouseover="this.style.color='var(--orange)'" onmouseout="this.style.color='var(--text-dim)'">🗓 Pokaż harmonogram</button>
+            </div>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;margin-top:4px">
+            <span id="sp-gh-status" class="sp-gh-status"></span>
+            <button class="btn-secondary" onclick="spAddPatch()" style="font-size:11px">+ Dodaj patch</button>
+          </div>
+        </div>
+        <div id="sp-calendar-img" style="display:none;margin-bottom:12px;padding:12px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;position:relative">
+          <button onclick="this.parentElement.style.display='none'" style="position:absolute;top:8px;right:10px;background:none;border:none;cursor:pointer;color:var(--text-dim);font-size:14px;font-family:inherit" title="Zamknij">✕</button>
+          <div style="font-size:11px;font-weight:600;color:var(--text-dim);margin-bottom:8px;text-transform:uppercase;letter-spacing:.05em">Adobe Commerce — Release Schedule</div>
+          <img src="https://experienceleague.adobe.com/en/docs/commerce-operations/release/planning/media_138c44547454d44e42699475c19763910c0181c7c.png?width=2000&format=webply&optimize=medium" style="width:100%;border-radius:6px;border:1px solid var(--border)" alt="Adobe Commerce Release Schedule">
+        </div>
+        <div id="sp-body"></div>
+
+        <!-- Create task modal -->
+        <div id="sp-create-modal" class="modal-overlay" style="display:none" onclick="if(event.target===this)spCancelCreateTask()">
+          <div class="sp-create-modal-box">
+            <div class="modal-header" style="padding:16px 20px 14px;border-bottom:1px solid var(--border)">
+              <span style="font-size:13px;font-weight:700;color:var(--text)">Utwórz zadanie TW</span>
+              <button class="modal-close" onclick="spCancelCreateTask()">✕</button>
+            </div>
+            <div style="padding:16px 20px;display:flex;flex-direction:column;gap:14px">
+              <div>
+                <div class="field-label" style="margin-bottom:6px">Nazwa zadania</div>
+                <input type="text" id="sp-modal-task-name" style="width:100%;background:var(--surface2);border:1px solid var(--border2);border-radius:6px;color:var(--text);font-family:var(--font);font-size:12px;padding:7px 10px;outline:none;box-sizing:border-box" />
+              </div>
+              <div>
+                <div class="field-label" style="margin-bottom:6px">Projekt Teamwork</div>
+                <select id="sp-modal-tw-project" onchange="spSetTwProject(this.value)" style="width:100%;background:var(--surface2);border:1px solid var(--border2);border-radius:6px;color:var(--text);font-family:var(--font);font-size:12px;padding:7px 10px;outline:none;box-sizing:border-box"></select>
+                <div id="sp-modal-tasklist-info" style="margin-top:5px;font-size:10px;color:var(--text-dim)"></div>
+              </div>
+              <div>
+                <details>
+                  <summary style="font-size:11px;color:var(--text-dim);cursor:pointer;user-select:none;padding:4px 0">Pokaż opis zadania</summary>
+                  <div id="sp-modal-desc-body" class="sp-modal-desc-preview"></div>
+                </details>
+              </div>
+              <div id="sp-modal-error" style="display:none;color:var(--red);font-size:11px;padding:6px 10px;background:rgba(239,68,68,.08);border-radius:4px;border:1px solid rgba(239,68,68,.2)"></div>
+              <div style="display:flex;justify-content:flex-end;gap:8px">
+                <button class="btn-secondary" onclick="spCancelCreateTask()">Anuluj</button>
+                <button id="sp-modal-confirm-btn" class="btn-primary" onclick="spConfirmCreateTask()">Utwórz zadanie</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- MONITORING VIEW -->
+      <div class="view" id="view-monitoring">
+        <div class="page-header" style="display:flex;align-items:center;justify-content:space-between;gap:12px">
+          <div>
+            <div class="page-title">Monitoring projektów</div>
+            <div class="page-sub">Zadania naruszające kryteria etapów</div>
+          </div>
+          <div style="display:flex;gap:8px;flex-shrink:0">
+            <button class="btn-secondary" onclick="if(confirm('Odświeżyć wszystkie projekty? Może to chwilę potrwać.'))refreshMonitoring()" style="font-size:11px">↺ Odśwież</button>
+            <button class="btn-secondary" onclick="openMonitoringSettings()" style="font-size:11px">⚙ Projekty</button>
+          </div>
+        </div>
+        <div id="monitoring-container"></div>
+        <!-- Log time modal (no outside-click close) -->
+        <div id="mon-time-modal" style="display:none;position:fixed;inset:0;background:rgba(6,8,16,.85);backdrop-filter:blur(4px);z-index:620;align-items:center;justify-content:center;padding:20px">
+          <div style="background:var(--surface);border:1px solid var(--border);border-radius:12px;width:100%;max-width:480px;padding:24px;display:flex;flex-direction:column;gap:16px">
+            <div style="display:flex;align-items:center;justify-content:space-between">
+              <div style="font-size:15px;font-weight:700;color:var(--text)">Zaloguj czas</div>
+              <div style="display:flex;align-items:center;gap:12px">
+                <div id="mon-log-last" style="display:none;font-size:11px;color:var(--text-dim);padding:4px 8px;background:var(--surface2);border-radius:4px;border-left:2px solid var(--orange)">
+                  Ostatni log: <span id="mon-log-last-val" style="color:var(--orange);font-weight:600"></span>
+                </div>
+                <button style="background:none;border:none;cursor:pointer;font-size:18px;color:var(--text-muted)" onclick="monitoringCloseLogTime()">✕</button>
+              </div>
+            </div>
+            <div>
+              <div style="font-size:11px;font-weight:600;color:var(--text-muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px">Szybki opis</div>
+              <div style="display:flex;flex-direction:column;gap:6px">
+                <button class="btn-secondary" style="text-align:left;font-size:11px" onclick="monitoringSetPreset('Komunikacja - weryfikacja tablicy projektu, statusu trwających zadań i porządkowanie TW.')">Komunikacja - weryfikacja tablicy projektu, statusu trwających zadań i porządkowanie TW.</button>
+                <button class="btn-secondary" style="text-align:left;font-size:11px" onclick="monitoringSetPreset('Communication – verification of the project board, status of ongoing tasks, and organizing TeamWork.')">Communication – verification of the project board, status of ongoing tasks, and organizing TeamWork.</button>
+              </div>
+            </div>
+            <div>
+              <div style="font-size:11px;font-weight:600;color:var(--text-muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px">Opis</div>
+              <textarea id="mon-log-desc" rows="3" style="width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:6px;color:var(--text);font-family:var(--font);font-size:12px;padding:8px;resize:vertical;box-sizing:border-box"></textarea>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;align-items:end">
+              <div>
+                <div style="font-size:11px;font-weight:600;color:var(--text-muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px">Data</div>
+                <input type="date" id="mon-log-date" style="width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:6px;color:var(--text);font-family:var(--font);font-size:12px;padding:6px 8px;box-sizing:border-box">
+              </div>
+              <div>
+                <div style="font-size:11px;font-weight:600;color:var(--text-muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px">OD (HH:MM)</div>
+                <input type="time" id="mon-log-time-start" style="width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:6px;color:var(--text);font-family:var(--font);font-size:12px;padding:6px 8px;box-sizing:border-box">
+              </div>
+              <div>
+                <div style="font-size:11px;font-weight:600;color:var(--text-muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px">DO (HH:MM)</div>
+                <input type="time" id="mon-log-time-end" style="width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:6px;color:var(--text);font-family:var(--font);font-size:12px;padding:6px 8px;box-sizing:border-box">
+              </div>
+            </div>
+            <div style="display:flex;align-items:center;gap:16px">
+              <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:12px;color:var(--text)">
+                <input type="checkbox" id="mon-log-billable" checked style="accent-color:var(--orange)"> Rozliczany
+              </label>
+            </div>
+            <div id="mon-log-error" style="display:none;color:var(--red);font-size:11px"></div>
+            <div style="display:flex;justify-content:flex-end;gap:10px">
+              <button class="btn-secondary" onclick="monitoringCloseLogTime()">Anuluj</button>
+              <button class="btn-primary" id="mon-log-submit-btn" onclick="monitoringSubmitLogTime()">Zaloguj</button>
+            </div>
+          </div>
+        </div>
+        <!-- Settings modal -->
+        <div id="mon-settings-modal" class="modal-overlay" style="display:none" onclick="if(event.target===this)closeMonitoringSettings()">
+          <div class="modal" style="max-width:420px;grid-template-columns:1fr;height:auto;max-height:80vh;display:flex;flex-direction:column">
+            <div class="modal-header" style="padding:16px 20px 12px;border-bottom:1px solid var(--border)">
+              <div class="modal-title">Projekty w monitoringu</div>
+              <button class="modal-close" onclick="closeMonitoringSettings()">✕</button>
+            </div>
+            <div style="padding:16px 20px 20px;overflow-y:auto">
+              <div style="font-size:11px;color:var(--text-dim);margin-bottom:14px">Odznacz projekty, które mają być wykluczone z monitoringu.</div>
+              <div id="mon-settings-list" style="display:flex;flex-direction:column;gap:6px"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SETTINGS VIEW -->
+      <div class="view" id="view-settings">
+        <div class="page-header">
+          <div class="page-title">Ustawienia</div>
+          <div class="page-sub">Konfiguracja połączeń API</div>
+        </div>
+        <div class="settings-grid">
+          <div class="settings-card">
+            <div class="settings-card-title">Teamwork</div>
+            <div class="field">
+              <div class="field-label">API Token</div>
+              <input type="password" id="cfg-tw-key" placeholder="twp_..." />
+            </div>
+            <div class="field">
+              <div class="field-label">Domena</div>
+              <input type="url" id="cfg-tw-domain" placeholder="https://firma.teamwork.com" />
+            </div>
+            <div class="field">
+              <div class="field-label">API Token — AURORA BOT <span style="font-size:10px;color:var(--text-dim);font-weight:400">(monitoring projektów)</span></div>
+              <input type="password" id="cfg-tw-bot-key" placeholder="twp_... (opcjonalnie)" />
+            </div>
+          </div>
+          <div class="settings-card">
+            <div class="settings-card-title">Qase</div>
+            <div class="field">
+              <div class="field-label">API Token</div>
+              <input type="password" id="cfg-qase-key" placeholder="578a11b..." />
+            </div>
+          </div>
+          <div class="settings-card">
+            <div class="settings-card-title">Anthropic (Bug Generator AI)</div>
+            <div class="field">
+              <div class="field-label">API Key</div>
+              <input type="password" id="cfg-anthropic-key" placeholder="sk-ant-..." />
+            </div>
+          </div>
+          <div class="settings-card">
+            <div class="settings-card-title">GitHub (wspólne mapowania)</div>
+            <div class="field">
+              <div class="field-label">Token (ghp_...)</div>
+              <input type="password" id="cfg-github-token" placeholder="ghp_..." />
+            </div>
+            <div class="field">
+              <div class="field-label">Repo</div>
+              <input type="text" id="cfg-github-repo" placeholder="user/repo" />
+            </div>
+            <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">
+              <button class="btn-secondary" style="font-size:11px"
+                onclick="syncMappingsFromGitHub().then(function(){var c=document.getElementById('mapping-container');if(c)renderMappingUI(c);toast('Mapowania zaladowane z GitHub','success');})">&#8635; Zaladuj z GitHub</button>
+              <button class="btn-secondary" style="font-size:11px"
+                onclick="githubSaveMappings(state.mappings).then(function(ok){toast(ok?'Zapisano na GitHub':'Blad zapisu na GitHub','info');})">&#8593; Wypchnij do GitHub</button>
+            </div>
+          </div>
+          <div class="settings-card">
+            <div class="settings-card-title">Testy automatyczne (Playwright)</div>
+            <div class="field">
+              <div class="field-label">Ścieżka do katalogu qa-tests</div>
+              <input type="text" id="cfg-tests-path" placeholder="C:\Projects\qa-tests\qa-tests" />
+              <div style="font-size:10px;color:var(--text-dim);margin-top:4px">Lokalny folder z repozytorium qa-tests (wymaga npx netlify dev)</div>
+            </div>
+          </div>
+          <div class="settings-card">
+            <div class="settings-card-title">Domyślne ustawienia raportu</div>
+            <div class="field">
+              <div class="field-label">Język raportu</div>
+              <div class="pills">
+                <div class="pill active" data-group="cfg-lang" data-val="PL">PL</div>
+                <div class="pill" data-group="cfg-lang" data-val="EN">EN</div>
+              </div>
+            </div>
+            <div class="field">
+              <div class="field-label">Domyślne środowisko</div>
+              <div class="pills">
+                <div class="pill" data-group="cfg-env" data-val="DEV">DEV</div>
+                <div class="pill active" data-group="cfg-env" data-val="STAGE">STAGE</div>
+                <div class="pill" data-group="cfg-env" data-val="PREPROD">PREPROD</div>
+                <div class="pill" data-group="cfg-env" data-val="PROD">PROD</div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div style="margin-top:16px">
+          <button class="settings-save" onclick="saveSettings()">Zapisz ustawienia</button>
+          <button class="btn-secondary" style="margin-left:8px" onclick="testConnections()">Testuj połączenia</button>
+        </div>
+
+        <!-- PROJECT MAPPING -->
+        <div style="margin-top:24px">
+          <div class="section-title">Mapowanie projektów TW → Qase</div>
+          <div style="font-size:11px;color:var(--text-dim);margin-bottom:12px">Przypisz projekt Teamwork do projektu Qase (kod np. SHOP, M2, etc.)</div>
+          <div id="mapping-container"></div>
+          <button class="btn-secondary" style="margin-top:8px" onclick="loadMappingUI()">↺ Odśwież projekty</button>
+        </div>
+      </div>
+
+    </div><!-- /content -->
+  </div><!-- /main -->
+</div><!-- /app -->
+
+<!-- BUG REPORT MODAL -->
+<div class="modal-overlay" id="modal-overlay">
+  <div class="modal">
+    <div class="modal-left">
+      <div class="modal-header">
+        BUG REPORT
+        <button class="modal-close" onclick="closeModal()">✕</button>
+      </div>
+
+      <div class="field">
+        <div class="field-label">Środowisko</div>
+        <div class="pills" id="modal-env-pills">
+          <div class="pill" data-group="modal-env" data-val="DEV">DEV</div>
+          <div class="pill active" data-group="modal-env" data-val="STAGE">STAGE</div>
+          <div class="pill" data-group="modal-env" data-val="PREPROD">PREPROD</div>
+          <div class="pill" data-group="modal-env" data-val="PROD">PROD</div>
+        </div>
+      </div>
+
+      <div class="field">
+        <div class="field-label">Język raportu</div>
+        <div class="pills">
+          <div class="pill active" data-group="modal-lang" data-val="PL">PL</div>
+          <div class="pill" data-group="modal-lang" data-val="EN">EN</div>
+        </div>
+      </div>
+
+      <div class="field">
+        <div class="field-label">Przeglądarki — Desktop</div>
+        <div class="pills">
+          <div class="pill active" data-group="modal-desktop" data-val="Chrome 145">Chrome 145</div>
+          <div class="pill" data-group="modal-desktop" data-val="Firefox 146">Firefox 146</div>
+          <div class="pill" data-group="modal-desktop" data-val="Safari 26.1">Safari 26.1</div>
+        </div>
+      </div>
+
+      <div class="field">
+        <div class="field-label">Przeglądarki — Mobile</div>
+        <div class="pills">
+          <div class="pill active" data-group="modal-mobile" data-val="Chrome 145">Chrome 145</div>
+          <div class="pill" data-group="modal-mobile" data-val="Safari 26.1">Safari 26.1</div>
+          <div class="pill" data-group="modal-mobile" data-val="Firefox 146">Firefox 146</div>
+        </div>
+      </div>
+
+      <div class="field">
+        <div class="field-label">Opis błędu<span style="color:var(--red)">*</span></div>
+        <textarea id="modal-desc" rows="4" style="min-height:160px" placeholder="Opisz błąd — co się dzieje, gdzie, kiedy..."></textarea>
+      </div>
+
+      <div class="field">
+        <div class="field-label">Screenshoty (opcjonalnie)</div>
+        <div style="border:2px dashed var(--border2);border-radius:6px;padding:10px 14px;text-align:center;cursor:pointer;font-size:11px;color:var(--text-dim);transition:all .2s" id="modal-dropzone" onclick="document.getElementById('modal-file').click()">
+          <input type="file" id="modal-file" accept="image/*" multiple style="display:none" />
+          <span id="modal-file-label">📎 Przeciągnij, kliknij lub wklej (Ctrl+V)</span>
+        </div>
+        <div id="modal-screenshots-list" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px"></div>
+      </div>
+
+      <div class="field">
+        <div class="field-label">Logi / Konsola</div>
+        <textarea id="modal-logs" rows="2" placeholder="Błędy z konsoli, stack trace..."></textarea>
+      </div>
+
+      <div class="field">
+        <div class="field-label">Severity (Qase)</div>
+        <div class="pills">
+          <div class="pill" data-group="modal-severity" data-val="1">Blocker</div>
+          <div class="pill" data-group="modal-severity" data-val="2">Critical</div>
+          <div class="pill active" data-group="modal-severity" data-val="3">Major</div>
+          <div class="pill" data-group="modal-severity" data-val="4">Minor</div>
+          <div class="pill" data-group="modal-severity" data-val="5">Trivial</div>
+        </div>
+      </div>
+
+      <div id="modal-error" style="color:var(--red);font-size:11px;margin-bottom:10px;display:none"></div>
+      <div style="display:flex;gap:8px">
+        <button class="btn-secondary" style="flex:1" onclick="closeModal()">Anuluj</button>
+        <button class="btn-primary" id="btn-generate-report" style="flex:2" onclick="generateReport()">▶ GENERUJ RAPORT</button>
+      </div>
+    </div>
+
+    <div class="modal-right">
+      <div class="modal-header">WYGENEROWANY RAPORT</div>
+
+      <div id="report-title-wrap" style="display:none;margin-bottom:10px">
+        <div class="field-label" style="margin-bottom:4px">Tytuł błędu (używany w Qase + TW)</div>
+        <div style="display:flex;gap:6px">
+          <input type="text" id="report-title-input" placeholder="Obszar - krótki opis błędu" style="flex:1;font-size:11px" />
+          <button class="btn-ai-suggest" id="btn-suggest-main" onclick="suggestMainTitle()" style="padding:6px 10px;font-size:11px">✨</button>
+        </div>
+      </div>
+
+      <div id="report-output-area">
+        <div class="report-placeholder">Raport pojawi się tutaj po wygenerowaniu</div>
+      </div>
+      <div class="report-actions" id="report-actions" style="display:none">
+        <button class="btn-qase-send" id="btn-send-qase" onclick="sendToQase()">Wyślij do Qase</button>
+        <button class="btn-tw-send" onclick="toggleTwPanel()">Wyślij do TW</button>
+        <button class="btn-secondary" onclick="copyReport()">Kopiuj</button>
+        <button class="btn-secondary" onclick="closeModal()" style="margin-left:auto">✓ Gotowe</button>
+      </div>
+
+      <!-- TW SEND PANEL -->
+      <div class="tw-send-panel" id="tw-send-panel">
+        <textarea id="tw-task-title" style="display:none"></textarea>
+
+        <div class="field" style="margin-bottom:12px">
+          <div class="field-label" style="margin-bottom:6px">Środowisko</div>
+          <div style="display:flex;flex-wrap:wrap;gap:5px;align-items:center">
+            <span class="tw-tag qa-fixed">QA</span>
+            <span class="tw-tag" data-tw-tag="DEV" onclick="toggleTwEnvTag(this)">DEV</span>
+            <span class="tw-tag" data-tw-tag="STAGE" onclick="toggleTwEnvTag(this)">STAGE</span>
+            <span class="tw-tag" data-tw-tag="PREPROD" onclick="toggleTwEnvTag(this)">PREPROD</span>
+            <span class="tw-tag" data-tw-tag="PROD" onclick="toggleTwEnvTag(this)">PROD</span>
+          </div>
+        </div>
+
+        <div class="field" style="margin-bottom:12px">
+          <div class="field-label" style="margin-bottom:6px">Developer</div>
+          <div style="display:flex;flex-wrap:wrap;gap:5px;align-items:center">
+            <span class="tw-tag active" data-tw-tag="FE" onclick="toggleTwTag(this)">FE</span>
+            <span class="tw-tag" data-tw-tag="BE" onclick="toggleTwTag(this)">BE</span>
+            <span class="tw-tag" data-tw-tag="DevOps" onclick="toggleTwTag(this)">DevOps</span>
+          </div>
+        </div>
+
+        <div class="field" style="margin-bottom:12px">
+          <div class="field-label" style="margin-bottom:6px">Widoczność</div>
+          <div style="display:flex;gap:6px">
+            <span class="pill active" id="tw-privacy-public" onclick="selectTwPrivacy('public')" style="cursor:pointer">Publiczne</span>
+            <span class="pill" id="tw-privacy-private" onclick="selectTwPrivacy('private')" style="cursor:pointer">Prywatne</span>
+          </div>
+        </div>
+
+        <div class="field" style="margin-bottom:12px">
+          <div class="field-label" style="margin-bottom:6px">Przypisz do</div>
+          <select id="tw-assignee-sel" style="font-size:11px;padding:6px 10px">
+            <option value="">— brak przypisania —</option>
+          </select>
+        </div>
+
+        <div style="font-size:10px;color:var(--text-dim);margin-bottom:12px">Pod: <span id="tw-parent-label" style="color:var(--text-muted)">—</span></div>
+
+        <div id="tw-send-error" style="color:var(--red);font-size:11px;margin-bottom:8px;display:none"></div>
+
+        <button class="btn-tw-send" id="btn-tw-send" onclick="sendToTeamwork()">Utwórz podzadanie w TW</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST CONTAINER -->
+<div class="toast" id="toast"></div>
+
+<!-- TIMER LOG MODAL -->
+<div id="timer-log-modal" style="display:none;position:fixed;inset:0;background:rgba(6,8,16,.85);backdrop-filter:blur(4px);z-index:600;align-items:center;justify-content:center;padding:20px">
+  <div style="background:var(--surface);border:1px solid var(--border2);border-radius:10px;width:100%;max-width:380px;padding:20px;box-shadow:0 0 40px rgba(0,0,0,.5)">
+    <div style="font-size:12px;font-weight:700;color:var(--orange);letter-spacing:.06em;margin-bottom:14px;display:flex;align-items:center;justify-content:space-between">
+      ⏱ ZALOGUJ CZAS
+      <button class="modal-close" onclick="timerLogClose()">✕</button>
+    </div>
+    <div style="font-size:11px;color:var(--text-dim);margin-bottom:4px">Zadanie</div>
+    <div id="timer-log-task" style="font-size:12px;color:var(--text);margin-bottom:12px;padding:6px 8px;background:var(--surface2);border-radius:4px;border:1px solid var(--border)"></div>
+    <div style="font-size:11px;color:var(--text-dim);margin-bottom:4px">Zalogowany czas</div>
+    <div id="timer-log-dur" style="font-size:18px;font-weight:700;color:var(--orange);margin-bottom:14px"></div>
+    <div class="field">
+      <div class="field-label">Opis (opcjonalnie)</div>
+      <textarea id="timer-log-desc" rows="3" placeholder="Co robiłeś..." style="font-size:11px"></textarea>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:16px">
+      <input type="checkbox" id="timer-log-billable" checked style="accent-color:var(--orange)">
+      <label for="timer-log-billable" style="font-size:11px;color:var(--text-muted);cursor:pointer">Rozliczany (billable)</label>
+    </div>
+    <div style="display:flex;gap:8px">
+      <button class="btn-secondary" style="flex:1" onclick="timerLogClose()">Anuluj</button>
+      <button id="timer-log-btn" class="btn-primary" style="flex:2" onclick="timerLogSubmit()">✓ Zapisz czas</button>
+    </div>
+  </div>
+</div>
+
+<!-- TEST CASE GENERATOR MODAL -->
+<div class="modal-overlay" id="tc-modal-overlay" onclick="if(event.target===this)closeTestCaseModal()">
+  <div class="modal tc-modal">
+    <div class="modal-header" style="color:var(--violet)">
+      📋 GENERATOR PRZYPADKÓW TESTOWYCH
+      <button class="modal-close" onclick="closeTestCaseModal()">✕</button>
+    </div>
+
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">
+      <div class="field-label" style="margin:0">Kontekst zadania</div>
+      <span id="tc-load-info" style="font-size:10px;color:var(--green);opacity:.8"></span>
+    </div>
+    <textarea id="tc-task-input" style="height:180px;margin-bottom:10px;width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:10px;color:var(--text);font-family:inherit;font-size:12px;resize:vertical;outline:none" placeholder="Wklej opis zadania z Teamwork lub uzupełnij kontekst..."></textarea>
+
+    <div id="tc-error" style="display:none;font-size:11px;color:var(--red);margin-bottom:8px;padding:8px 10px;background:rgba(239,68,68,.08);border-radius:4px;border:1px solid rgba(239,68,68,.2)"></div>
+
+    <button class="btn-primary" id="tc-generate-btn" style="width:100%" onclick="generateTestCases()">▶ GENERUJ PRZYPADKI TESTOWE</button>
+
+    <div id="tc-results" style="display:none;margin-top:16px"></div>
+
+    <div id="tc-more-section" style="display:none;margin-top:8px;padding:10px;background:var(--surface2);border:1px solid var(--border);border-radius:6px">
+      <div class="field-label" style="margin-bottom:6px">Dogeneruj brakujące przypadki</div>
+      <textarea id="tc-more-input" style="height:52px;width:100%;background:var(--surface3);border:1px solid var(--border);border-radius:4px;padding:7px 10px;color:var(--text);font-family:inherit;font-size:11px;resize:none;outline:none" placeholder="Opisz co pominięto lub co chcesz dodać (opcjonalnie — zostaw puste aby AI samo uzupełniło)"></textarea>
+      <button class="btn-secondary" id="tc-more-btn" style="width:100%;margin-top:6px;font-size:11px" onclick="generateMoreTestCases()">+ Dogeneruj brakujące</button>
+    </div>
+
+    <div id="tc-actions" style="display:none;margin-top:12px;gap:8px">
+      <button class="btn-primary" id="tc-send-btn" onclick="saveTCsToSession()">Dodaj do sesji</button>
+      <button class="btn-secondary" onclick="closeTestCaseModal()">Anuluj</button>
+    </div>
+  </div>
+</div>
+
+<!-- SESSION SUMMARY MODAL -->
+<div class="modal-overlay" id="summary-modal-overlay" onclick="if(event.target===this)closeSummaryModal()">
+  <div class="modal tc-modal">
+    <div class="modal-header" style="color:var(--green)">
+      📊 PODSUMOWANIE SESJI TESTOWEJ
+      <button class="modal-close" onclick="closeSummaryModal()">✕</button>
+    </div>
+    <div id="summary-placeholder" style="font-size:11px;color:var(--text-dim);margin-bottom:12px">
+      Kliknij Generuj — Claude przeanalizuje bugi i przypadki testowe z bieżącej sesji i napisze podsumowanie gotowe do wklejenia w Teamwork.
+    </div>
+    <div id="summary-error" style="display:none;font-size:11px;color:var(--red);margin-bottom:8px;padding:8px 10px;background:rgba(239,68,68,.08);border-radius:4px;border:1px solid rgba(239,68,68,.2)"></div>
+    <div id="summary-content" style="font-size:12px;line-height:1.7;color:var(--text);white-space:pre-wrap;margin-bottom:12px;min-height:60px"></div>
+    <button class="btn-primary" id="summary-gen-btn" style="width:100%;margin-bottom:10px" onclick="generateSummary()">▶ GENERUJ PODSUMOWANIE</button>
+    <div id="summary-actions" style="display:none;gap:8px">
+      <button class="btn-secondary" onclick="copySummary()">📋 Kopiuj</button>
+      <button class="btn-primary" id="summary-tw-btn" onclick="sendSummaryToTW()">💬 Wyślij do TW</button>
+    </div>
+  </div>
+</div>
+
+<!-- RUN DETAIL MODAL -->
+<div class="run-modal-overlay" id="run-modal-overlay" onclick="if(event.target===this)closeRunModal()">
+  <div class="run-modal-box">
+    <div class="run-modal-header">
+      <div>
+        <div class="run-modal-title" id="run-modal-title">Test Run</div>
+        <div class="run-modal-sub" id="run-modal-sub"></div>
+      </div>
+      <button class="modal-close" onclick="closeRunModal()">✕</button>
+    </div>
+    <div class="run-modal-body">
+      <div>
+        <div class="run-result-bar" id="run-modal-bar" style="margin-bottom:8px"></div>
+        <div class="run-modal-stats-row" id="run-modal-stats"></div>
+      </div>
+      <div id="run-modal-table"></div>
+      <div>
+        <div class="field-label" style="margin-bottom:6px">Treść komentarza do TW (edytowalna)</div>
+        <textarea id="run-modal-comment" rows="9" style="width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:5px;padding:10px;color:var(--text);font-family:var(--font);font-size:11px;resize:vertical;outline:none;line-height:1.6"></textarea>
+      </div>
+    </div>
+    <div class="run-modal-actions">
+      <button class="btn-secondary" onclick="closeRunModal()">Zamknij</button>
+      <a id="run-modal-qase-link" href="#" target="_blank" class="btn-secondary" style="text-decoration:none;display:inline-flex;align-items:center">↗ Otwórz w Qase</a>
+      <button id="run-modal-rerun-btn" class="btn-secondary" onclick="rerunFromHistory()" style="display:none">🔄 Rerun</button>
+      <button class="btn-primary" id="run-modal-send-btn" onclick="sendRunModalToTW()">💬 Wyślij do TW</button>
+    </div>
+  </div>
+
+</div>
+
+<!-- MEETING NOTIFICATION CARD -->
+<div id="gcal-notify" style="display:none">
+  <div class="gcal-notify-header">
+    <span class="gcal-notify-badge">📅 Za ~5 minut</span>
+    <button class="gcal-notify-close" onclick="gcalNotifyClose()" title="Zamknij">✕</button>
+  </div>
+  <div id="gcal-notify-body"></div>
+</div>
+
+<!-- FLOATING NOTIFICATIONS WIDGET -->
+<div class="notif-widget" id="notif-widget">
+  <div class="notif-panel" id="notif-panel">
+    <div class="notif-header">
+      <span style="font-size:13px;font-weight:700;color:var(--text)">Powiadomienia</span>
+      <div style="display:flex;align-items:center;gap:8px">
+        <button onclick="loadNotifications()" style="background:none;border:none;color:var(--text-dim);font-size:13px;cursor:pointer;padding:2px 4px" title="Odśwież">↺</button>
+        <button onclick="toggleNotifications()" style="background:none;border:none;color:var(--text-dim);font-size:16px;cursor:pointer;padding:0 4px;line-height:1">×</button>
+      </div>
+    </div>
+    <div class="notif-tabs">
+      <button class="notif-tab active" data-tab="unread" onclick="switchNotifTab('unread')">Nieprzeczytane</button>
+      <button class="notif-tab" data-tab="all" onclick="switchNotifTab('all')">Wszystkie</button>
+    </div>
+    <div class="notif-list" id="notif-list">
+      <div class="notif-empty">Kliknij ↺ aby załadować</div>
+    </div>
+  </div>
+  <button class="notif-widget-btn" onclick="toggleNotifications()" title="Powiadomienia TW">
+    <span class="notif-badge" id="notif-badge" style="display:none">0</span>
+  </button>
+</div>
+
+<!-- FLOATING ESTIMATOR WIDGET -->
+<div class="est-widget" id="est-widget">
+  <div class="est-widget-panel" id="est-widget-panel">
+    <div class="est-widget-header">
+      <span style="font-size:13px;font-weight:700;color:var(--text)">Estymator WH</span>
+      <button onclick="toggleEstimatorWidget()" style="background:none;border:none;color:var(--text-dim);font-size:16px;cursor:pointer;padding:0 4px;line-height:1">×</button>
+    </div>
+    <div class="est-widget-body">
+      <div class="est-widget-fields">
+        <div class="est-widget-field">
+          <label>BE <span style="color:var(--text-dim);font-size:9px">min/avg/max</span></label>
+          <input type="text" id="fest-be" placeholder="np. 1/2/3" class="est-widget-input">
+        </div>
+        <div class="est-widget-field">
+          <label>FE <span style="color:var(--text-dim);font-size:9px">min/avg/max</span></label>
+          <input type="text" id="fest-fe" placeholder="np. 1/2/3" class="est-widget-input">
+        </div>
+        <div class="est-widget-field">
+          <label>QA <span style="color:var(--text-dim);font-size:9px">min/avg/max</span></label>
+          <input type="text" id="fest-qa" placeholder="np. 0.5/1/1.5" class="est-widget-input">
+        </div>
+        <div class="est-widget-field">
+          <label>DevOps <span style="color:var(--text-dim);font-size:9px">min/avg/max</span></label>
+          <input type="text" id="fest-devops" placeholder="np. 0.5/0.5/1" class="est-widget-input">
+        </div>
+        <div class="est-widget-field est-widget-field-full">
+          <label>Analiza <span style="color:var(--orange);font-size:9px">*wymagane</span></label>
+          <input type="text" id="fest-analiza" placeholder="np. 2" class="est-widget-input">
+        </div>
+      </div>
+      <div id="fest-error" style="display:none;color:var(--red);font-size:11px;padding:4px 0"></div>
+      <button class="btn-primary" style="width:100%;font-size:12px;margin-top:4px" onclick="obliczWidget()">▶ Oblicz</button>
+      <div id="fest-output" style="display:none;margin-top:10px;border-top:1px solid var(--border2);padding-top:10px"></div>
+    </div>
+  </div>
+  <div style="display:flex;gap:6px">
+    <button class="est-widget-btn" onclick="toggleEstimatorWidget()" title="Estymator WH">Estymator</button>
+    <button class="est-widget-btn" id="theme-btn" onclick="toggleTheme()" title="Przełącz motyw">Light Mode</button>
+  </div>
+</div>
+<div class="app-copyright">© 2026 Łukasz Tumiel</div>
+
+<script>
+function toggleTheme() {
+  var html = document.documentElement;
+  var isLight = html.getAttribute('data-theme') === 'light';
+  if (isLight) {
+    html.removeAttribute('data-theme');
+    localStorage.setItem('qa_theme', 'dark');
+  } else {
+    html.setAttribute('data-theme', 'light');
+    localStorage.setItem('qa_theme', 'light');
+  }
+  _updateThemeBtn();
+}
+function _updateThemeBtn() {
+  var btn = document.getElementById('theme-btn');
+  if (btn) btn.textContent = document.documentElement.getAttribute('data-theme') === 'light' ? 'Dark Mode' : 'Light Mode';
+}
+_updateThemeBtn();
+</script>
+
+<script type="module" src="js/main.js"></script>
+
+<!-- TIME EDIT MODAL -->
+<div id="time-edit-modal" style="display:none;position:fixed;inset:0;background:rgba(6,8,16,.85);backdrop-filter:blur(4px);z-index:601;align-items:center;justify-content:center;padding:20px" onclick="if(event.target===this)closeTimeEditModal()">
+  <div style="background:var(--surface);border:1px solid var(--border);border-radius:12px;width:100%;max-width:460px;padding:24px;display:flex;flex-direction:column;gap:14px">
+    <div style="display:flex;align-items:center;justify-content:space-between">
+      <div style="font-size:15px;font-weight:700;color:var(--text)">Edytuj wpis czasu</div>
+      <button onclick="closeTimeEditModal()" style="background:none;border:none;color:var(--text-dim);font-size:18px;cursor:pointer;padding:4px 8px">×</button>
+    </div>
+    <div style="font-size:11px;color:var(--text-dim)" id="tem-task-label"></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px">
+      <div>
+        <div style="font-size:9px;color:var(--text-dim);text-transform:uppercase;letter-spacing:.1em;margin-bottom:4px">Data</div>
+        <input id="tem-date" type="date" style="width:100%;background:var(--surface2);border:1px solid var(--border2);border-radius:6px;padding:6px 8px;color:var(--text);font-family:var(--font);font-size:12px;outline:none">
+      </div>
+      <div>
+        <div style="font-size:9px;color:var(--text-dim);text-transform:uppercase;letter-spacing:.1em;margin-bottom:4px">Początek</div>
+        <input id="tem-start" type="time" style="width:100%;background:var(--surface2);border:1px solid var(--border2);border-radius:6px;padding:6px 8px;color:var(--text);font-family:var(--font);font-size:12px;outline:none">
+      </div>
+      <div>
+        <div style="font-size:9px;color:var(--text-dim);text-transform:uppercase;letter-spacing:.1em;margin-bottom:4px">Koniec</div>
+        <input id="tem-end" type="time" style="width:100%;background:var(--surface2);border:1px solid var(--border2);border-radius:6px;padding:6px 8px;color:var(--text);font-family:var(--font);font-size:12px;outline:none">
+      </div>
+    </div>
+    <div>
+      <div style="font-size:9px;color:var(--text-dim);text-transform:uppercase;letter-spacing:.1em;margin-bottom:4px">Opis</div>
+      <input id="tem-desc" type="text" style="width:100%;background:var(--surface2);border:1px solid var(--border2);border-radius:6px;padding:6px 8px;color:var(--text);font-family:var(--font);font-size:12px;outline:none">
+    </div>
+    <label style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text);cursor:pointer">
+      <input id="tem-billable" type="checkbox" style="accent-color:var(--orange)"> Rozliczany
+    </label>
+    <div style="display:flex;gap:8px;margin-top:4px">
+      <button id="tem-save-btn" onclick="saveTimeEdit()" class="btn-primary" style="flex:1;font-size:12px">Zapisz</button>
+      <button onclick="deleteTimeEntry()" class="btn-secondary" style="font-size:12px;color:var(--red);border-color:var(--red)" id="tem-delete-btn">Usuń</button>
+      <button onclick="closeTimeEditModal()" class="btn-secondary" style="font-size:12px">Anuluj</button>
+    </div>
+    <div id="tem-error" style="display:none;color:var(--red);font-size:11px"></div>
+  </div>
+</div>
+
+<!-- TIME LOG MODAL -->
+<div id="time-log-modal" style="display:none;position:fixed;inset:0;background:rgba(6,8,16,.85);backdrop-filter:blur(4px);z-index:600;align-items:center;justify-content:center;padding:20px">
+  <div style="background:var(--surface);border:1px solid var(--border);border-radius:12px;width:100%;max-width:680px;max-height:90vh;overflow-y:auto;padding:24px;display:flex;flex-direction:column;gap:16px">
+    <div style="display:flex;align-items:center;justify-content:space-between">
+      <div style="font-size:15px;font-weight:700;color:var(--text)">Zaloguj czas</div>
+      <div style="display:flex;align-items:center;gap:12px">
+        <div id="tlm-last" style="display:none;font-size:11px;color:var(--text-dim);padding:4px 8px;background:var(--surface2);border-radius:4px;border-left:2px solid var(--orange)">
+          Ostatni log: <span id="tlm-last-val" style="color:var(--orange);font-weight:600"></span>
+        </div>
+        <button onclick="closeTimeLogModal()" style="background:none;border:none;color:var(--text-dim);font-size:18px;cursor:pointer;padding:4px 8px">×</button>
+      </div>
+    </div>
+
+    <!-- Suggestion chips -->
+    <div>
+      <div style="font-size:9px;color:var(--text-dim);text-transform:uppercase;letter-spacing:.1em;margin-bottom:6px">Szybki opis</div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px">
+        <button class="tlm-sug-btn" onclick="timeLogApplySuggestion('Komunikacja - spotkanie statusowe zespołu')">Spotkanie statusowe</button>
+        <button class="tlm-sug-btn" onclick="timeLogApplySuggestion('Komunikacja - weryfikacja tablicy projektu, statusu trwających zadań i porządkowanie TW.')">Weryfikacja TW (PL)</button>
+        <button class="tlm-sug-btn" onclick="timeLogApplySuggestion('Communication – verification of the project board, status of ongoing tasks, and organizing TeamWork.')">Weryfikacja TW (EN)</button>
+      </div>
+    </div>
+
+    <!-- Entry form -->
+    <div style="display:grid;grid-template-columns:1fr auto auto auto;gap:8px;align-items:end">
+      <div>
+        <div class="tlm-label">Projekt</div>
+        <select id="tlm-project" class="tlm-select"></select>
+      </div>
+      <div>
+        <div class="tlm-label">Data</div>
+        <input type="date" id="tlm-date" class="tlm-input">
+      </div>
+      <div>
+        <div class="tlm-label">Poczatek</div>
+        <input type="time" id="tlm-start" class="tlm-input">
+      </div>
+      <div>
+        <div class="tlm-label">Koniec</div>
+        <input type="time" id="tlm-end" class="tlm-input">
+      </div>
+    </div>
+    <div style="display:flex;gap:8px;align-items:flex-end">
+      <div style="flex:1">
+        <div class="tlm-label">Opis</div>
+        <textarea id="tlm-desc" class="tlm-textarea" rows="2" placeholder="Opis wpisu..."></textarea>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:6px;align-items:flex-start;padding-bottom:2px">
+        <label style="display:flex;align-items:center;gap:6px;font-size:11px;color:var(--text-muted);cursor:pointer;white-space:nowrap">
+          <input type="checkbox" id="tlm-billable" checked style="accent-color:var(--orange)"> Rozliczane
+        </label>
+        <button class="btn-primary" style="font-size:11px;white-space:nowrap" onclick="timeLogAddEntry()">+ Dodaj wpis</button>
+      </div>
+    </div>
+
+    <!-- Queue -->
+    <div>
+      <div style="font-size:9px;color:var(--text-dim);text-transform:uppercase;letter-spacing:.1em;margin-bottom:8px">Kolejka wpisów</div>
+      <div id="tlm-queue"></div>
+    </div>
+
+    <!-- Footer -->
+    <div style="display:flex;align-items:center;justify-content:space-between;padding-top:8px;border-top:1px solid var(--border)">
+      <span id="tlm-total" style="font-size:12px;color:var(--text-muted)"></span>
+      <div style="display:flex;gap:8px">
+        <button class="btn-secondary" style="font-size:11px" onclick="closeTimeLogModal()">Anuluj</button>
+        <button id="tlm-submit-btn" class="btn-primary" style="font-size:11px" onclick="timeLogSubmitAll()" disabled>Zapisz wszystkie</button>
+      </div>
+    </div>
+  </div>
+</div>
+<!-- ENV EDIT MODAL -->
+<div class="modal-overlay" id="env-edit-overlay" style="display:none">
+  <div class="modal" style="max-width:500px;width:100%;display:flex;flex-direction:column;height:auto;grid-template-columns:none">
+    <div class="modal-header" style="padding:16px 20px 14px;border-bottom:1px solid var(--border)">
+      <span id="env-edit-title" style="font-size:13px;font-weight:700;color:var(--text)">Środowiska</span>
+      <button class="modal-close" onclick="closeEnvEdit()">✕</button>
+    </div>
+    <div id="env-edit-body" style="padding:14px 20px;display:flex;flex-direction:column;gap:7px;max-height:60vh;overflow-y:auto"></div>
+    <div style="padding:12px 20px;display:flex;justify-content:flex-end;gap:8px;border-top:1px solid var(--border)">
+      <button class="btn-secondary" onclick="closeEnvEdit()">Anuluj</button>
+      <button class="btn-primary" onclick="saveEnvLinks()">Zapisz</button>
+    </div>
+  </div>
+</div>
+
+<!-- TC Preview Modal -->
+<div id="tc-preview-overlay" class="modal-overlay">
+  <div class="tcp-modal">
+    <div class="tcp-header">
+      <div>
+        <div class="tcp-title">Podgląd komentarza do TW</div>
+        <div class="tcp-sub">Możesz edytować treść przed wysłaniem</div>
+      </div>
+      <button class="modal-close" onclick="closeTCPreview()">✕</button>
+    </div>
+    <div class="tcp-body">
+      <div style="position:relative">
+        <textarea id="tc-preview-body" class="tcp-textarea"
+          oninput="tcPreviewInput()"
+          onkeydown="tcPreviewKeydown(event)"></textarea>
+        <div id="tc-preview-drop" class="mon-people-drop" style="display:none"></div>
+      </div>
+    </div>
+    <div class="tcp-footer">
+      <button class="btn-secondary" onclick="closeTCPreview()">Anuluj</button>
+      <button id="tc-preview-send-btn" class="btn-primary tcp-send-btn" onclick="confirmSendTCResultsToTW()">Wyślij do TW</button>
+    </div>
+  </div>
+</div>
+</body>
+</html>

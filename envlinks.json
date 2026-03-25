@@ -1,0 +1,18 @@
+{
+  "demo-shop.example.com": [
+    {
+      "label": "PROD",
+      "url": "https://demo-shop.example.com"
+    },
+    {
+      "label": "DEV",
+      "url": "https://dev.demo-shop.example.com"
+    }
+  ],
+  "sample-store.example.com": [
+    {
+      "label": "PROD",
+      "url": "https://sample-store.example.com"
+    }
+  ]
+}

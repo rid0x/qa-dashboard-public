@@ -1,0 +1,17 @@
+{
+  "patches": [
+    { "id": "p1", "label": "2025-10-14" },
+    { "id": "p2", "label": "2026-01-09" },
+    { "id": "p3", "label": "2026-03-11" }
+  ],
+  "projects": [
+    { "name": "demo-shop.example.com", "version": "2.4.8-p3" },
+    { "name": "sample-store.example.com", "version": "2.4.7-p8" },
+    { "name": "test-project.example.com", "version": "2.4.6-p6" }
+  ],
+  "entries": {
+    "demo-shop.example.com__p1": { "twTaskId": "", "status": "Completed", "notes": "" },
+    "sample-store.example.com__p1": { "twTaskId": "", "status": "In progress", "notes": "" },
+    "test-project.example.com__p1": { "twTaskId": "", "status": "Proposed", "notes": "" }
+  }
+}
